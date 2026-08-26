@@ -7,7 +7,7 @@ import customtkinter as ctk
 from ..api_client import RemoteModel
 from . import theme
 
-MAX_RENDER_ITEMS = 150
+PAGE_SIZE = 35
 
 
 class FetchDialog(ctk.CTkToplevel):
@@ -31,9 +31,11 @@ class FetchDialog(ctk.CTkToplevel):
         # Store selections in a set for O(1) lookups and memory efficiency
         self._selected_ids: set[str] = {m.id for m in self._models}
         self._filtered_models: list[RemoteModel] = list(self._models)
+        self._visible_count: int = PAGE_SIZE
         self._checkbox_vars: list[ctk.BooleanVar] = []
         self._rendered_var_map: dict[str, ctk.BooleanVar] = {}
         self._search_timer_id: str | None = None
+        self._load_more_btn: ctk.CTkButton | None = None
 
         self._build()
         self.protocol("WM_DELETE_WINDOW", self._cancel)
@@ -231,10 +233,16 @@ class FetchDialog(ctk.CTkToplevel):
             except Exception:
                 pass
             self._search_timer_id = None
-        # Debounce slightly for 60ms to prevent stutter during rapid typing
-        self._search_timer_id = self.after(60, self._apply_search)
+        # Debounce for 160ms to let user type smoothly without freezing the UI
+        self._search_timer_id = self.after(160, self._apply_search)
 
     def _clear_search(self) -> None:
+        if self._search_timer_id is not None:
+            try:
+                self.after_cancel(self._search_timer_id)
+            except Exception:
+                pass
+            self._search_timer_id = None
         self.search_var.set("")
         self._apply_search()
         self.search_entry.focus_set()
@@ -258,6 +266,7 @@ class FetchDialog(ctk.CTkToplevel):
             key=lambda m: (m.id or "").lower(),
             reverse=getattr(self, "_sort_reverse", False),
         )
+        self._visible_count = PAGE_SIZE
         self._render_models_list()
         self._update_ui_counts()
 
@@ -267,6 +276,7 @@ class FetchDialog(ctk.CTkToplevel):
 
         self._rendered_var_map.clear()
         self._checkbox_vars.clear()
+        self._load_more_btn = None
 
         if not self._filtered_models:
             empty_lbl = ctk.CTkLabel(
@@ -279,9 +289,12 @@ class FetchDialog(ctk.CTkToplevel):
             empty_lbl.pack(pady=30, fill="x")
             return
 
-        visible_models = self._filtered_models[:MAX_RENDER_ITEMS]
+        self._render_slice(0, self._visible_count)
 
-        for index, model in enumerate(visible_models):
+    def _render_slice(self, start_idx: int, end_idx: int) -> None:
+        slice_models = self._filtered_models[start_idx:end_idx]
+
+        for model in slice_models:
             is_checked = model.id in self._selected_ids
             var = ctk.BooleanVar(value=is_checked)
             self._checkbox_vars.append(var)
@@ -309,18 +322,16 @@ class FetchDialog(ctk.CTkToplevel):
                 border_color=theme.BORDER,
                 command=lambda m_id=model.id, v=var: self._on_checkbox_toggled(m_id, v),
             )
-            chk.grid(row=0, column=0, padx=(10, 4), pady=8)
+            chk.grid(row=0, column=0, rowspan=2, padx=(10, 4), pady=6)
 
-            info_frame = ctk.CTkFrame(row_card, fg_color="transparent")
-            info_frame.grid(row=0, column=1, sticky="w", padx=4, pady=6)
-
-            ctk.CTkLabel(
-                info_frame,
+            title_lbl = ctk.CTkLabel(
+                row_card,
                 text=model.id,
                 font=theme.font_bold(),
                 text_color=theme.TEXT,
                 anchor="w",
-            ).pack(anchor="w")
+            )
+            title_lbl.grid(row=0, column=1, sticky="w", padx=4, pady=(6, 0))
 
             meta_parts: list[str] = []
             if model.name and model.name != model.id:
@@ -335,25 +346,41 @@ class FetchDialog(ctk.CTkToplevel):
                 meta_parts.append("🖼️ Image")
 
             if meta_parts:
-                ctk.CTkLabel(
-                    info_frame,
+                meta_lbl = ctk.CTkLabel(
+                    row_card,
                     text=" • ".join(meta_parts),
                     font=theme.font_small(),
                     text_color=theme.TEXT_MUTED,
                     anchor="w",
-                ).pack(anchor="w")
+                )
+                meta_lbl.grid(row=1, column=1, sticky="w", padx=4, pady=(0, 6))
 
-        if len(self._filtered_models) > MAX_RENDER_ITEMS:
-            overflow_count = len(self._filtered_models) - MAX_RENDER_ITEMS
-            notice_card = ctk.CTkFrame(self.scroll_frame, fg_color="transparent")
-            notice_card.pack(fill="x", pady=8)
-            ctk.CTkLabel(
-                notice_card,
-                text=f"Showing first {MAX_RENDER_ITEMS} of {len(self._filtered_models)} matches (+{overflow_count} more).\nUse the search bar above to narrow down results.",
+        if len(self._filtered_models) > end_idx:
+            remaining = len(self._filtered_models) - end_idx
+            btn_frame = ctk.CTkFrame(self.scroll_frame, fg_color="transparent")
+            btn_frame.pack(fill="x", pady=(6, 10))
+            self._load_more_btn = ctk.CTkButton(
+                btn_frame,
+                text=f"🔽 Load More (+{min(PAGE_SIZE, remaining)}) • Showing {end_idx} of {len(self._filtered_models)}",
                 font=theme.font_small(),
-                text_color=theme.TEXT_DIM,
-                justify="center",
-            ).pack()
+                fg_color=theme.SURFACE,
+                hover_color=theme.SURFACE_ACTIVE,
+                border_width=1,
+                border_color=theme.BORDER,
+                text_color=theme.ACCENT,
+                height=30,
+                command=lambda bf=btn_frame: self._load_more_items(bf),
+            )
+            self._load_more_btn.pack(fill="x", padx=4)
+
+    def _load_more_items(self, btn_frame: ctk.CTkFrame) -> None:
+        try:
+            btn_frame.destroy()
+        except Exception:
+            pass
+        old_count = self._visible_count
+        self._visible_count += PAGE_SIZE
+        self._render_slice(old_count, self._visible_count)
 
     def _on_checkbox_toggled(self, model_id: str, var: ctk.BooleanVar) -> None:
         if var.get():

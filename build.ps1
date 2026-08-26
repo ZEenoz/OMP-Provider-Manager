@@ -25,7 +25,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Development/build dependency installation failed."
 }
 
-python -m PyInstaller --noconfirm --clean --onefile --windowed --collect-all customtkinter --name OMPProviderManager main.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --icon "assets/icon.ico" --add-data "omp_manager/assets;omp_manager/assets" --add-data "assets;assets" --collect-all customtkinter --name OMPProviderManager main.py
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }

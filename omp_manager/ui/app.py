@@ -5,10 +5,13 @@ from __future__ import annotations
 import concurrent.futures
 from collections.abc import Callable
 from copy import deepcopy
+from pathlib import Path
+import sys
 import tkinter as tk
 from tkinter import messagebox
 
 import customtkinter as ctk
+from PIL import Image
 
 from ..api_client import ApiClient, ApiClientError, ConnectionResult, RemoteModel
 from ..cli_validator import CliValidationResult, validate_omp_cli
@@ -21,6 +24,24 @@ from .model_dialog import ModelDialog
 from .preview import merge_remote_models, preview_yaml
 from .provider_editor import ProviderEditor
 from . import theme
+
+
+def _resolve_asset(filename: str) -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        candidate = Path(sys._MEIPASS) / "omp_manager" / "assets" / filename
+        if candidate.exists():
+            return candidate
+        candidate = Path(sys._MEIPASS) / "assets" / filename
+        if candidate.exists():
+            return candidate
+    base_dir = Path(__file__).resolve().parent.parent
+    candidate = base_dir / "assets" / filename
+    if candidate.exists():
+        return candidate
+    root_assets = base_dir.parent / "assets" / filename
+    if root_assets.exists():
+        return root_assets
+    return candidate
 
 
 class OMPProviderManagerApp:
@@ -56,6 +77,7 @@ class OMPProviderManagerApp:
         self._pulse_timer_id: str | None = None
         self._pulse_phase: int = 0
         self._pulse_button: ctk.CTkButton | None = None
+        self._logo_image: ctk.CTkImage | None = None
 
         try:
             self.config = self.store.load()
@@ -68,6 +90,13 @@ class OMPProviderManagerApp:
         self.root.minsize(1180, 720)
         self.root.configure(fg_color=theme.APP_BG)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        icon_path = _resolve_asset("icon.ico")
+        if icon_path.exists():
+            try:
+                self.root.iconbitmap(str(icon_path))
+            except Exception:
+                pass
 
         self._build_ui()
         self._load_initial_view()
@@ -86,9 +115,19 @@ class OMPProviderManagerApp:
         title_frame = ctk.CTkFrame(header, fg_color="transparent")
         title_frame.grid(row=0, column=0, sticky="w", padx=16, pady=8)
 
+        logo_png_path = _resolve_asset("logo.png")
+        if logo_png_path.exists():
+            try:
+                pil_logo = Image.open(logo_png_path).resize((26, 26), Image.Resampling.LANCZOS)
+                self._logo_image = ctk.CTkImage(light_image=pil_logo, dark_image=pil_logo, size=(26, 26))
+                logo_lbl = ctk.CTkLabel(title_frame, image=self._logo_image, text="")
+                logo_lbl.pack(side="left", padx=(0, 6))
+            except Exception:
+                pass
+
         ctk.CTkLabel(
             title_frame,
-            text="⚡ OMP",
+            text="OMP",
             font=theme.font_title(),
             text_color=theme.ACCENT,
         ).pack(side="left")

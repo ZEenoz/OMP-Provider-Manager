@@ -1,4 +1,10 @@
-# OMP Provider Manager V1
+<div align="center">
+  <img src="assets/logo.png" width="140" alt="OMP Provider Manager Logo" />
+  <h1>OMP Provider Manager</h1>
+  <p><b>A Modern, Sleek CustomTkinter Desktop App for Managing AI Providers & Models in Oh My Pi (OMP)</b></p>
+</div>
+
+---
 
 เครื่องมือ Windows แบบ CustomTkinter Dark UI สำหรับจัดการ custom provider ของ Oh My Pi (OMP) ผ่านไฟล์:
 

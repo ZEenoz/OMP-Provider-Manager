@@ -1,0 +1,48 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    name: Build Windows Standalone App
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Run automated test suite
+        run: |
+          python -m pytest tests/
+
+      - name: Build Executable with PyInstaller
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --icon "assets/icon.ico" --add-data "omp_manager/assets;omp_manager/assets" --add-data "assets;assets" --collect-all customtkinter --name OMPProviderManager main.py
+
+      - name: Create GitHub Release and Upload Artifact
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/OMPProviderManager.exe
+          name: OMP Provider Manager ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -25,10 +25,12 @@ class FetchDialog(ctk.CTkToplevel):
         self.grab_set()
 
         self.result: list[RemoteModel] | None = None
-        self._models = models
+        # Sort models alphabetically A-Z by ID (case-insensitive)
+        self._models = sorted(models, key=lambda m: (m.id or "").lower())
+        self._sort_reverse: bool = False
         # Store selections in a set for O(1) lookups and memory efficiency
-        self._selected_ids: set[str] = {m.id for m in models}
-        self._filtered_models: list[RemoteModel] = list(models)
+        self._selected_ids: set[str] = {m.id for m in self._models}
+        self._filtered_models: list[RemoteModel] = list(self._models)
         self._checkbox_vars: list[ctk.BooleanVar] = []
         self._rendered_var_map: dict[str, ctk.BooleanVar] = {}
         self._search_timer_id: str | None = None
@@ -104,7 +106,22 @@ class FetchDialog(ctk.CTkToplevel):
             height=28,
             command=self._clear_search,
         )
-        self.clear_search_btn.grid(row=0, column=1, padx=(0, 4), pady=2)
+        self.clear_search_btn.grid(row=0, column=1, padx=(0, 2), pady=2)
+
+        self.sort_btn = ctk.CTkButton(
+            search_input_frame,
+            text="A-Z ↑",
+            font=theme.font_small(),
+            fg_color=theme.SURFACE_RAISED,
+            hover_color=theme.SURFACE_ACTIVE,
+            border_width=1,
+            border_color=theme.BORDER,
+            text_color=theme.ACCENT,
+            width=58,
+            height=26,
+            command=self._toggle_sort,
+        )
+        self.sort_btn.grid(row=0, column=2, padx=(2, 6), pady=2)
 
         self.status_count_label = ctk.CTkLabel(
             search_card,
@@ -191,14 +208,21 @@ class FetchDialog(ctk.CTkToplevel):
         total = len(self._models)
         matching = len(self._filtered_models)
         selected_count = len(self._selected_ids)
+        sort_order = "Z-A" if getattr(self, "_sort_reverse", False) else "A-Z"
         query = self.search_var.get().strip()
         if query:
-            return f"Matching {matching} of {total} model(s) | {selected_count} selected"
-        return f"Total {total} model(s) | {selected_count} selected"
+            return f"Matching {matching} of {total} model(s) (Sorted {sort_order}) | {selected_count} selected"
+        return f"Total {total} model(s) (Sorted {sort_order}) | {selected_count} selected"
 
     def _update_ui_counts(self) -> None:
         self.status_count_label.configure(text=self._get_status_text())
         self.accept_btn.configure(text=f"Import Selected ({len(self._selected_ids)})")
+
+    def _toggle_sort(self) -> None:
+        self._sort_reverse = not self._sort_reverse
+        if hasattr(self, "sort_btn"):
+            self.sort_btn.configure(text="Z-A ↓" if self._sort_reverse else "A-Z ↑")
+        self._apply_search()
 
     def _on_search_key(self, _event: object = None) -> None:
         if self._search_timer_id is not None:
@@ -219,16 +243,21 @@ class FetchDialog(ctk.CTkToplevel):
         self._search_timer_id = None
         query = self.search_var.get().strip().lower()
         if not query:
-            self._filtered_models = list(self._models)
+            base_list = list(self._models)
         else:
             tokens = query.split()
-            self._filtered_models = [
+            base_list = [
                 m for m in self._models
                 if all(
                     t in m.id.lower() or (m.name and t in m.name.lower())
                     for t in tokens
                 )
             ]
+        self._filtered_models = sorted(
+            base_list,
+            key=lambda m: (m.id or "").lower(),
+            reverse=getattr(self, "_sort_reverse", False),
+        )
         self._render_models_list()
         self._update_ui_counts()
 

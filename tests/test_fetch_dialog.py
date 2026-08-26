@@ -65,3 +65,30 @@ def test_fetch_dialog_search_and_filtered_selection():
     # Select all filtered models
     dialog._select_all_filtered()
     assert "anthropic/claude-3-5-sonnet" in dialog._selected_ids
+
+
+def test_fetch_dialog_alphabetical_sorting_and_toggle():
+    models = [
+        RemoteModel(id="z-model", name="Z Model"),
+        RemoteModel(id="a-model", name="A Model"),
+        RemoteModel(id="m-model", name="M Model"),
+    ]
+    dialog = object.__new__(FetchDialog)
+    dialog._models = sorted(models, key=lambda m: (m.id or "").lower())
+    dialog._sort_reverse = False
+    dialog._selected_ids = {m.id for m in models}
+    dialog._filtered_models = list(dialog._models)
+    dialog._rendered_var_map = {}
+    dialog._search_timer_id = None
+    dialog._render_models_list = lambda: None
+    dialog._update_ui_counts = lambda: None
+    dialog.search_var = type("Var", (), {"get": lambda self: ""})()
+
+    # Initial A-Z
+    assert [m.id for m in dialog._models] == ["a-model", "m-model", "z-model"]
+
+    # Toggle to Z-A
+    dialog.sort_btn = type("Btn", (), {"configure": lambda self, **kw: None})()
+    dialog._toggle_sort()
+    assert [m.id for m in dialog._filtered_models] == ["z-model", "m-model", "a-model"]
+

@@ -103,11 +103,19 @@ def _model_from_mapping(provider_id: Any, index: int, model_raw: Any) -> ModelEn
     model_data = dict(model_raw)
     context_window = model_data.pop("contextWindow", model_data.pop("context_window", None))
     max_tokens = model_data.pop("maxTokens", model_data.pop("max_tokens", None))
+    supports_reasoning = bool(
+        model_data.pop("supportsReasoning", model_data.pop("reasoning", model_data.pop("supports_reasoning", False)))
+    )
+    supports_images = bool(
+        model_data.pop("supportsImages", model_data.pop("supportsImage", model_data.pop("image", model_data.pop("supports_images", False))))
+    )
     return ModelEntry(
         id=model_data.pop("id", ""),
         name=model_data.pop("name", ""),
         context_window=context_window,
         max_tokens=max_tokens,
+        supports_reasoning=supports_reasoning,
+        supports_images=supports_images,
         extra=model_data,
     )
 
@@ -151,4 +159,8 @@ def _model_to_mapping(model: ModelEntry) -> dict[str, Any]:
         model_data["contextWindow"] = model.context_window
     if model.max_tokens is not None:
         model_data["maxTokens"] = model.max_tokens
+    if model.supports_reasoning:
+        model_data["supportsReasoning"] = True
+    if model.supports_images:
+        model_data["supportsImages"] = True
     return model_data

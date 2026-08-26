@@ -26,6 +26,8 @@ def merge_remote_models(
             name=remote_model.name or remote_model.id,
             context_window=remote_model.context_window,
             max_tokens=remote_model.max_tokens,
+            supports_reasoning=getattr(remote_model, "supports_reasoning", False),
+            supports_images=getattr(remote_model, "supports_images", False),
         ))
         known_ids.add(remote_model.id)
     return merged

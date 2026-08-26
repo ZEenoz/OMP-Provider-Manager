@@ -73,3 +73,35 @@ def test_load_yaml_supports_snake_case_keys():
     assert provider.models[0].context_window == 1000
     assert provider.models[0].max_tokens == 500
 
+
+def test_supports_reasoning_and_images_round_trip():
+    config = AppConfig(providers=[Provider(
+        id="gateway",
+        base_url="https://api.example.com/v1",
+        models=[
+            ModelEntry(
+                id="deepseek-r1",
+                name="DeepSeek R1",
+                supports_reasoning=True,
+                supports_images=False,
+            ),
+            ModelEntry(
+                id="claude-3-5-sonnet",
+                name="Claude 3.5 Sonnet",
+                supports_reasoning=False,
+                supports_images=True,
+            ),
+        ],
+    )])
+
+    text = dump_yaml(config)
+    assert "supportsReasoning: true" in text
+    assert "supportsImages: true" in text
+
+    loaded = load_yaml(text)
+    assert loaded.providers[0].models[0].supports_reasoning is True
+    assert loaded.providers[0].models[0].supports_images is False
+    assert loaded.providers[0].models[1].supports_reasoning is False
+    assert loaded.providers[0].models[1].supports_images is True
+
+

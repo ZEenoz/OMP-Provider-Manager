@@ -23,6 +23,8 @@ class RemoteModel:
     name: str
     context_window: int | None = None
     max_tokens: int | None = None
+    supports_reasoning: bool = False
+    supports_images: bool = False
 
 
 @dataclass(frozen=True)
@@ -199,11 +201,34 @@ def _parse_models_payload(payload: Any) -> list[RemoteModel]:
         seen_ids.add(model_id)
         raw_name = item.get("name") or item.get("display_name")
         name = raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else model_id
+
+        supports_reasoning = bool(
+            item.get("supportsReasoning")
+            or item.get("supports_reasoning")
+            or item.get("reasoning")
+            or item.get("thinking")
+        )
+        supports_images = bool(
+            item.get("supportsImages")
+            or item.get("supports_images")
+            or item.get("supportsImage")
+            or item.get("image")
+            or item.get("vision")
+            or item.get("multimodal")
+        )
+        lower_id = model_id.lower()
+        if not supports_reasoning and any(k in lower_id for k in ("r1", "reasoning", "thinking", "o1-", "o3-", "deepseek-r1")):
+            supports_reasoning = True
+        if not supports_images and any(k in lower_id for k in ("vision", "vl-", "-vl", "4o", "gemini", "claude-3")):
+            supports_images = True
+
         models.append(RemoteModel(
             id=model_id,
             name=name,
             context_window=_positive_int(item.get("contextWindow", item.get("context_window", item.get("context_length")))),
             max_tokens=_positive_int(item.get("maxTokens", item.get("max_tokens", item.get("max_output_tokens")))),
+            supports_reasoning=supports_reasoning,
+            supports_images=supports_images,
         ))
     if not models and items:
         raise ApiClientError("no valid models found in provider response")

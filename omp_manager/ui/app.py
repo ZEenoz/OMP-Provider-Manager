@@ -854,6 +854,10 @@ class OMPProviderManagerApp:
                 meta_parts.append(f"ctx: {model.context_window}")
             if model.max_tokens:
                 meta_parts.append(f"max: {model.max_tokens}")
+            if getattr(model, "supports_reasoning", False):
+                meta_parts.append("🧠 Reasoning")
+            if getattr(model, "supports_images", False):
+                meta_parts.append("🖼️ Image")
 
             if meta_parts:
                 ctk.CTkLabel(

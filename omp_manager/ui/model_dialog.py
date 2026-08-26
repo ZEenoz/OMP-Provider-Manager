@@ -19,7 +19,7 @@ class ModelDialog(ctk.CTkToplevel):
     ) -> None:
         super().__init__(master)
         self.title("Edit Model" if model and model.id else "Add Model")
-        self.geometry("480x360")
+        self.geometry("500x440")
         self.resizable(False, False)
         self.configure(fg_color=theme.APP_BG)
         
@@ -39,6 +39,8 @@ class ModelDialog(ctk.CTkToplevel):
         self.max_tokens_var = ctk.StringVar(
             value="" if model.max_tokens is None else str(model.max_tokens)
         )
+        self.reasoning_var = ctk.BooleanVar(value=bool(getattr(model, "supports_reasoning", False)))
+        self.images_var = ctk.BooleanVar(value=bool(getattr(model, "supports_images", False)))
         self._extra = dict(model.extra)
 
         self._build()
@@ -85,6 +87,39 @@ class ModelDialog(ctk.CTkToplevel):
                 placeholder_text_color=theme.TEXT_DIM,
             ).grid(row=row, column=1, sticky="ew", padx=14, pady=8)
 
+        cap_frame = ctk.CTkFrame(card, fg_color="transparent")
+        cap_frame.grid(row=len(fields), column=0, columnspan=2, sticky="ew", padx=14, pady=(4, 6))
+
+        ctk.CTkLabel(
+            cap_frame,
+            text="Capabilities",
+            font=theme.font_small(),
+            text_color=theme.TEXT_DIM,
+            anchor="w",
+        ).pack(anchor="w", pady=(0, 2))
+
+        ctk.CTkCheckBox(
+            cap_frame,
+            text="🧠 Reasoning / Thinking (supportsReasoning)",
+            variable=self.reasoning_var,
+            font=theme.font_body(),
+            text_color=theme.TEXT,
+            fg_color=theme.ACCENT,
+            hover_color=theme.ACCENT_STRONG,
+            border_color=theme.BORDER,
+        ).pack(anchor="w", pady=2)
+
+        ctk.CTkCheckBox(
+            cap_frame,
+            text="🖼️ Image / Vision (supportsImages)",
+            variable=self.images_var,
+            font=theme.font_body(),
+            text_color=theme.TEXT,
+            fg_color=theme.ACCENT,
+            hover_color=theme.ACCENT_STRONG,
+            border_color=theme.BORDER,
+        ).pack(anchor="w", pady=2)
+
         self.error_label = ctk.CTkLabel(
             card,
             text="",
@@ -92,10 +127,10 @@ class ModelDialog(ctk.CTkToplevel):
             text_color=theme.ERROR,
             anchor="w",
         )
-        self.error_label.grid(row=len(fields), column=0, columnspan=2, sticky="ew", padx=14, pady=(2, 0))
+        self.error_label.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="ew", padx=14, pady=(2, 0))
 
         buttons = ctk.CTkFrame(card, fg_color="transparent")
-        buttons.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="e", padx=14, pady=14)
+        buttons.grid(row=len(fields) + 2, column=0, columnspan=2, sticky="e", padx=14, pady=12)
 
         ctk.CTkButton(
             buttons,
@@ -103,6 +138,8 @@ class ModelDialog(ctk.CTkToplevel):
             font=theme.font_body(),
             fg_color=theme.SURFACE_RAISED,
             hover_color=theme.SURFACE_ACTIVE,
+            border_width=1,
+            border_color=theme.BORDER,
             text_color=theme.TEXT_MUTED,
             width=90,
             command=self._cancel,
@@ -143,6 +180,8 @@ class ModelDialog(ctk.CTkToplevel):
             name=self.name_var.get().strip() or model_id,
             context_window=context_window,
             max_tokens=max_tokens,
+            supports_reasoning=self.reasoning_var.get(),
+            supports_images=self.images_var.get(),
             extra=self._extra,
         )
         self.destroy()

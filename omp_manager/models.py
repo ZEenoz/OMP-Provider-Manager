@@ -12,6 +12,8 @@ class ModelEntry:
     name: str = ""
     context_window: int | None = None
     max_tokens: int | None = None
+    supports_reasoning: bool = False
+    supports_images: bool = False
     extra: dict[str, Any] = field(default_factory=dict)
 
 
